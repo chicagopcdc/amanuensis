@@ -1,13 +1,34 @@
 from amanuensis.errors import NotFound, UserError, InternalError
 from amanuensis.models import Search, FilterSourceType, ProjectSearch, SearchIsShared
 from cdislogging import get_logger
-from sqlalchemy import exists
+import json
+from sqlalchemy import exists, or_, cast, literal
+from sqlalchemy.dialects.postgresql import JSONB
 logger = get_logger(__name__, log_level="info")
 __all__ = [
     "get_filter_sets",
     "create_filter_set",
     "update_filter_set"
 ]
+
+def _jsonb_in(column, values):
+    """
+    Equivalent of column.in_(values) for JSONB columns.
+
+    Using Column.in_() with dict values raises "unhashable type: 'dict'" on
+    some SQLAlchemy versions (e.g. 2.0.36) because the bind values end up in
+    the statement cache key. Build explicit equality clauses instead.
+    None matches both SQL NULL and JSON null.
+    """
+    clauses = []
+    for value in values:
+        if value is None:
+            clauses.append(column.is_(None))
+            clauses.append(column == cast(literal("null"), JSONB))
+        else:
+            clauses.append(column == cast(literal(json.dumps(value)), JSONB))
+    return or_(*clauses)
+
 
 def get_filter_sets(
         current_session,
@@ -58,11 +79,11 @@ def get_filter_sets(
 
     if filter_object is not None:
         filter_object = [filter_object] if not isinstance(filter_object, list) else filter_object
-        filter_sets = filter_sets.filter(Search.filter_object.in_(filter_object))
+        filter_sets = filter_sets.filter(_jsonb_in(Search.filter_object, filter_object))
     
     if graphql_object is not None:
         graphql_object = [graphql_object] if not isinstance(graphql_object, list) else graphql_object
-        filter_sets = filter_sets.filter(Search.graphql_object.in_(graphql_object))
+        filter_sets = filter_sets.filter(_jsonb_in(Search.graphql_object, graphql_object))
     
     if filter_by_ids_list:
         filter_sets = filter_sets.filter(Search.ids_list.is_(ids_list))
