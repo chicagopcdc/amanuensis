@@ -97,3 +97,44 @@ def test_delete_search(session, create_users):
                 many=False,
                 throw_not_found=True
         )
+
+def test_get_filter_sets_with_json_list_filters(session):
+    """
+    Regression: Search.<jsonb>.in_([{}, None]) raised "unhashable type: 'dict'"
+    (SQLAlchemy 2.0.36), which broke the clear-unused-filter-sets job.
+    """
+    blank = Search(name="json_in_blank", filter_object={}, graphql_object={})
+    populated = Search(
+        name="json_in_populated",
+        filter_object={"a": 1},
+        graphql_object={"AND": [{"IN": {"consortium": ["INRG"]}}]},
+    )
+    session.add_all([blank, populated])
+    session.commit()
+
+    try:
+        found = get_filter_sets(
+            session,
+            filter_object=[{}, None],
+            graphql_object=[{}, None],
+            filter_by_active=False,
+            filter_by_source_type=False,
+            filter_by_ids_list=True,
+            many=True,
+        )
+        ids = {fs.id for fs in found}
+        assert blank.id in ids
+        assert populated.id not in ids
+
+        found = get_filter_sets(
+            session,
+            filter_object={"a": 1},
+            filter_by_active=False,
+            filter_by_source_type=False,
+            many=True,
+        )
+        assert {fs.id for fs in found} == {populated.id}
+    finally:
+        session.delete(blank)
+        session.delete(populated)
+        session.commit()
