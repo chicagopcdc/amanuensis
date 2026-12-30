@@ -1,6 +1,6 @@
 import flask
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, time
 
 from cdislogging import get_logger
 
@@ -29,12 +29,15 @@ DEFAULT_PER_PAGE = 30
 MAX_PER_PAGE = 100
 
 
-def _parse_date(value):
+def _parse_date(value, end_of_day=False):
     if not value:
         return None
     for fmt in ("%Y-%m-%d", "%m/%d/%Y"):
         try:
-            return datetime.strptime(value, fmt)
+            parsed = datetime.strptime(value, fmt)
+            if end_of_day:
+                return datetime.combine(parsed.date(), time.max)
+            return parsed
         except ValueError:
             continue
     raise UserError(f"Invalid date '{value}', expected YYYY-MM-DD or MM/DD/YYYY")
@@ -164,7 +167,7 @@ def get_projetcs():
     raw_submitted_start = flask.request.args.get("submitted_at_start")
     raw_submitted_end = flask.request.args.get("submitted_at_end")
     submitted_at_start = _parse_date(raw_submitted_start)
-    submitted_at_end = _parse_date(raw_submitted_end)
+    submitted_at_end = _parse_date(raw_submitted_end, end_of_day=True)
 
     # status/submitted_at aren't real columns - filtering on either means we
     # have to compute the derived fields for every DB-matched candidate
