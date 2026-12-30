@@ -1,8 +1,10 @@
 import re
+from datetime import datetime, time
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
+from amanuensis.blueprints.project import _apply_post_filters, _parse_date
 from amanuensis.resources.userdatamodel.project import create_project
 
 NUM_PROJECTS = 5
@@ -85,6 +87,39 @@ def _page_from_link(link_url):
 
 def _project_ids(response):
     return {project["id"] for project in response.get_json()}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("2026-12-30", 30),
+        ("12/30/2026", 30),
+    ],
+)
+def test_parse_date_end_of_day(value, expected):
+    parsed = _parse_date(value, end_of_day=True)
+
+    assert parsed.year == 2026
+    assert parsed.month == 12
+    assert parsed.day == expected
+    assert parsed.time() == time.max
+
+
+def test_apply_post_filters_includes_submissions_through_end_date():
+    submitted_at = [
+        ({"submitted_at": None}, "IN_REVIEW"),
+        ({"submitted_at": datetime(2026, 12, 30, 23, 59, 59)}, "IN_REVIEW"),
+        ({"submitted_at": datetime(2026, 12, 31, 0, 0, 0)}, "IN_REVIEW"),
+    ]
+
+    filtered = _apply_post_filters(
+        submitted_at,
+        selected_statuses=[],
+        submitted_at_start=_parse_date("2026-12-30"),
+        submitted_at_end=_parse_date("2026-12-30", end_of_day=True),
+    )
+
+    assert len(filtered) == 1
 
 
 @pytest.mark.order(0)
