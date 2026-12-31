@@ -116,6 +116,20 @@ def test__extract_selected_values_from_filter_set():
 
     assert result_4 == {"tumor_assessments.age_at_tumor_assessment": [2261, 7503], "tumor_assessments.tumor_classification": ["Metastatic"]}
 
+    #check 0 is a valid bound
+    graphql_object_5_valid = {
+        "AND": [
+            {"nested": {"path": "tumor_assessments", "AND": [
+                {"AND": [
+                    {"GTE": {"age_at_tumor_assessment": 0}},
+                    {"LTE": {"age_at_tumor_assessment": 365}}
+                ]}
+            ]}}
+        ]
+    }
+    result_5 = _extract_selected_values_from_filter_set(graphql_object_5_valid)
+    assert result_5 == {"tumor_assessments.age_at_tumor_assessment": [0, 365]}
+
     #check invalid bad key
     graphql_object_1_invalid = {"AND":[{"NOT_REAL":{"consortium":["INRG"]}}]}
     result_1 = _extract_selected_values_from_filter_set(graphql_object_1_invalid)

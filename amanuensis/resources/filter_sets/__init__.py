@@ -68,7 +68,8 @@ def _extract_selected_values_from_filter_set(graphql_object, selected_filters=No
 
             filter, selected_value = value.popitem()
 
-            if not selected_value or not filter:
+            # 0 is a valid bound, so only a missing value makes the filter-set malformed
+            if selected_value in (None, "", [], {}) or not filter:
                 logger.error(f"Filter-set is malformed.")
                 return False
 
