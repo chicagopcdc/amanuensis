@@ -118,6 +118,21 @@ def test_pagination_respects_per_page_size(
     assert len(response.get_json()) == PER_PAGE
 
 
+@pytest.mark.order(1)
+def test_empty_page_has_no_link_header(client, login, mock_requests_post, pagination_setup):
+    mock_requests_post()
+    login(pagination_setup["admin_id"], pagination_setup["admin_email"])
+
+    response = client.get(
+        f"{_projects_url(page=1, per_page=PER_PAGE)}&name=no_project_has_this_name",
+        headers={"Authorization": f"bearer {pagination_setup['admin_id']}"},
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == []
+    assert "Link" not in response.headers
+
+
 @pytest.mark.order(2)
 def test_pagination_next_page(client, login, mock_requests_post, pagination_setup):
     mock_requests_post()

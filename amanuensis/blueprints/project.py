@@ -230,7 +230,8 @@ def get_projetcs():
                 "submitted_at_end": raw_submitted_end,
             },
         )
-        response.headers["Link"] = link
+        if link:
+            response.headers["Link"] = link
     return response
 
 
