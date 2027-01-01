@@ -73,6 +73,16 @@ logger = get_logger(__name__)
 blueprint = Blueprint("admin", __name__)
 
 
+def _parse_bool(value):
+    """Parse a true/false query parameter, where bool() would make "false" True."""
+    value = value.strip().lower()
+    if value in ("true", "1"):
+        return True
+    if value in ("false", "0"):
+        return False
+    raise ValueError(f"{value} is not a boolean")
+
+
 def debug_log(function):
     """Output debug information to the logger for a function call."""
     argument_names = list(function.__code__.co_varnames)
@@ -740,7 +750,7 @@ def get_notification():
     user_id = request.args.get("user_id", type=int)
     notification_log_id = request.args.get("notification_log_id", type=int)
     message = request.args.get("message", type=str)
-    seen = request.args.get("seen", type=bool)
+    seen = request.args.get("seen", type=_parse_bool)
 
     if seen is not None:
         filter_by_seen = True
