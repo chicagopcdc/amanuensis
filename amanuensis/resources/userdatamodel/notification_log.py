@@ -24,7 +24,7 @@ def get_notification_logs(current_session,
     if filter_by_active:
         notification_logs = notification_logs.filter(NotificationLog.active == active)
 
-    if ids:
+    if ids is not None:
         ids = [ids] if not isinstance(ids, list) else ids
         notification_logs = notification_logs.filter(NotificationLog.id.in_(ids))
 
