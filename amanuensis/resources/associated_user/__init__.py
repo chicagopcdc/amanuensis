@@ -19,7 +19,7 @@ __all__ = [
 
 def add_associated_users(session, users, role=None):
     
-    ROLE = get_associated_user_roles(session, code=config["ASSOCIATED_USER_ROLE_DEFAULT"] if not role else role, many=False)
+    ROLE = get_associated_user_roles(session, code=config["ASSOCIATED_USER_ROLE_DEFAULT"] if not role else role, throw_not_found=True, many=False)
     ret = []
     input_users = [defaultdict(lambda: None, user) for user in users]
     for input_user in input_users:

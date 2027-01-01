@@ -1,3 +1,6 @@
+from amanuensis.models import AssociatedUser
+
+
 def test_add_user_to_project(register_user, login, filter_set_post, project_post, admin_user, admin_associated_user_post):
 
     user_id, user_email = register_user(email=f"user1@test_add_user_to_project.com", name="user1")
@@ -227,3 +230,34 @@ def test_add_user_to_project_fail_missing_auth(register_user, login, filter_set_
         users=[{"email":"user_2@test_add_user_to_project_fail_missing_auth.com", "project_id":project_id}],
         status_code=403
     )
+
+
+def test_add_user_to_project_fail_unknown_role(session, register_user, login, filter_set_post, project_post, admin_user, admin_associated_user_post):
+    user_id, user_email = register_user(email=f"user1@test_add_user_to_project_fail_unknown_role.com", name="user1")
+    login(user_id, user_email)
+    filter_set_id = filter_set_post(
+        user_id,
+        name="test_add_user_to_project_fail_unknown_role",
+        filter_object={"consortium":{"__type":"OPTION","selectedValues":["INSTRUCT", "INRG"],"isExclusion":False}},
+        graphql_object={"AND":[{"IN":{"consortium":["INSTRUCT", "INRG"]}}]}
+    ).json["id"]
+    project_id = project_post(
+        authorization_token=user_id,
+        consortiums_to_be_returned_from_pcdc_analysis_tools=["INSTRUCT", "INRG"],
+        description="test_add_user_to_project_fail_unknown_role",
+        institution="test_add_user_to_project_fail_unknown_role",
+        associated_users_emails=[],
+        name="test_add_user_to_project_fail_unknown_role",
+        filter_set_ids=[filter_set_id]
+    ).json["id"]
+
+    admin_id, admin_email = admin_user
+    login(admin_id, admin_email)
+    new_user_email = "user_2@test_add_user_to_project_fail_unknown_role.com"
+    admin_associated_user_post(
+        authorization_token=admin_id,
+        users=[{"email":new_user_email, "project_id":project_id}],
+        role="NOT_A_ROLE",
+        status_code=404
+    )
+    assert session.query(AssociatedUser).filter(AssociatedUser.email == new_user_email).count() == 0
